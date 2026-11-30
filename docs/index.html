@@ -51,6 +51,7 @@
     <div class="legend">
       <span><i style="background:#3b82f6"></i>售出均价</span>
       <span><i style="background:#eab308"></i>回收最高价</span>
+      <span><i style="background:#94a3b8;height:0;border-top:2px dashed #94a3b8;margin-top:-1px"></i>近3日均价</span>
       <span><i style="background:#64748b"></i>实时最低挂单价（底部标注）</span>
     </div>
   </div>
@@ -102,6 +103,16 @@ function draw(rows, hover) {
   const X = i => padL + (n === 1 ? iw / 2 : i / (n - 1) * iw);
   const Y = v => padT + (1 - (v - lo) / (hi - lo)) * ih;
 
+  // 近3日均价参考线
+  let avg3 = null;
+  if (rows.length >= 2) {
+    const lastD = new Date(rows[n - 1].dt.replace(" ", "T"));
+    lastD.setDate(lastD.getDate() - 3);
+    const cutoff = lastD.getFullYear() + "-" + String(lastD.getMonth() + 1).padStart(2, "0") + "-" + String(lastD.getDate()).padStart(2, "0");
+    const in3 = rows.filter(r => r.dt.slice(0, 10) >= cutoff);
+    if (in3.length) avg3 = in3.reduce((s, r) => s + r.avg, 0) / in3.length;
+  }
+
   // 网格 + Y轴刻度
   ctx.strokeStyle = "#334155"; ctx.fillStyle = "#64748b";
   ctx.font = "10px sans-serif"; ctx.lineWidth = 1;
@@ -115,6 +126,15 @@ function draw(rows, hover) {
   const step = Math.max(1, Math.ceil(n / 6));
   for (let i = 0; i < n; i += step) {
     ctx.fillText(rows[i].dt.slice(5, 16), X(i), H - padB + 16);
+  }
+
+  // 近3日均价（灰色虚线）
+  if (avg3 !== null) {
+    ctx.strokeStyle = "#94a3b8"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(padL, Y(avg3)); ctx.lineTo(W - padR, Y(avg3)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "11px sans-serif"; ctx.textAlign = "right";
+    ctx.fillText("近3日均价 " + avg3.toFixed(3), W - padR, Y(avg3) - 5);
   }
 
   // 回收价（黄）
