@@ -41,7 +41,7 @@
 <body>
 <div class="wrap">
   <h1>魔兽世界无限服 · PVP · 部落金价</h1>
-  <div class="sub">数据来源：7881 平台 · 每 6 小时自动采集 · 元/万金</div>
+  <div class="sub">数据来源：7881 平台 · 每 6 小时自动采集 · 元/金币</div>
 
   <div class="cards" id="cards"><div class="card">加载中…</div></div>
 
@@ -74,9 +74,9 @@ function parseCSV(text) {
     const num = v => v === "" ? null : parseFloat(v);
     rows.push({
       dt: g("datetime"),
-      min: num(g("min_yuan_per_10k")),
-      avg: num(g("avg_yuan_per_10k")) ?? num(g("avg_top10_yuan_per_10k")),
-      rec: num(g("recycle_max_yuan_per_10k")),
+      min: num(g("min_yuan_per_10k")) / 10000,
+      avg: (num(g("avg_yuan_per_10k")) ?? num(g("avg_top10_yuan_per_10k"))) / 10000,
+      rec: num(g("recycle_max_yuan_per_10k")) / 10000,
     });
   }
   return rows.filter(r => r.dt && r.avg !== null);
@@ -97,7 +97,7 @@ function draw(rows, hover) {
   const vals = [];
   rows.forEach(r => { if (r.avg !== null) vals.push(r.avg); if (r.rec !== null) vals.push(r.rec); });
   let lo = Math.min(...vals), hi = Math.max(...vals);
-  const span = Math.max(hi - lo, 1);
+  const span = Math.max(hi - lo, Math.abs(hi) * 0.01, 1e-9);
   lo -= span * 0.12; hi += span * 0.12;
   const X = i => padL + (n === 1 ? iw / 2 : i / (n - 1) * iw);
   const Y = v => padT + (1 - (v - lo) / (hi - lo)) * ih;
@@ -108,7 +108,7 @@ function draw(rows, hover) {
   for (let g = 0; g <= 4; g++) {
     const v = lo + (hi - lo) * g / 4, y = Y(v);
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-    ctx.textAlign = "right"; ctx.fillText(v.toFixed(1), padL - 6, y + 3);
+    ctx.textAlign = "right"; ctx.fillText(v.toFixed(2), padL - 6, y + 3);
   }
   // X轴：日期标签（最多6个）
   ctx.textAlign = "center";
@@ -137,14 +137,14 @@ function draw(rows, hover) {
   // 最新点数值标注
   const last = rows[n - 1];
   ctx.fillStyle = "#93c5fd"; ctx.textAlign = "left"; ctx.font = "bold 11px sans-serif";
-  ctx.fillText(last.avg.toFixed(2), Math.min(X(n - 1) + 6, W - 46), Y(last.avg) - 6);
+  ctx.fillText(last.avg.toFixed(3), Math.min(X(n - 1) + 6, W - 46), Y(last.avg) - 6);
 
   // 实时最低挂单价：底部标注
   const mins = rows.map((r, i) => r.min !== null ? [X(i), r.min, r.dt] : null).filter(Boolean);
   if (mins.length) {
     const [lx, lmin, ldt] = mins[mins.length - 1];
     ctx.fillStyle = "#94a3b8"; ctx.font = "11px sans-serif"; ctx.textAlign = "left";
-    ctx.fillText(`实时最低挂单价 ${lmin.toFixed(2)} 元/万金（${ldt.slice(5, 16)}）`, padL, H - 6);
+    ctx.fillText(`实时最低挂单价 ${lmin.toFixed(3)} 元/金币（${ldt.slice(5, 16)}）`, padL, H - 6);
     ctx.strokeStyle = "#64748b"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(padL, Y(lmin)); ctx.lineTo(W - padR, Y(lmin)); ctx.stroke();
     ctx.setLineDash([]);
@@ -177,13 +177,13 @@ function cards(rows) {
   const rcls = recChg > 0.05 ? "up" : recChg < -0.05 ? "down" : "flat";
   document.getElementById("cards").innerHTML = `
     <div class="card"><div class="label">售出均价</div>
-      <div class="value" style="color:#93c5fd">${last.avg.toFixed(2)}</div>
+      <div class="value" style="color:#93c5fd">${last.avg.toFixed(3)}</div>
       <div class="delta ${cls}">${arrow} ${Math.abs(chg).toFixed(2)}%（较上次采集）</div></div>
     <div class="card"><div class="label">回收最高价</div>
-      <div class="value" style="color:#fde047">${last.rec !== null ? last.rec.toFixed(2) : "—"}</div>
+      <div class="value" style="color:#fde047">${last.rec !== null ? last.rec.toFixed(3) : "—"}</div>
       <div class="delta ${rcls}">${last.rec !== null && prev && prev.rec !== null ? (recChg > 0.05 ? "▲" : recChg < -0.05 ? "▼" : "—") + " " + Math.abs(recChg).toFixed(2) + "%" : ""}</div></div>
     <div class="card"><div class="label">实时最低挂单价</div>
-      <div class="value">${last.min !== null ? last.min.toFixed(2) : "—"}</div>
+      <div class="value">${last.min !== null ? last.min.toFixed(3) : "—"}</div>
       <div class="delta flat">采集于 ${last.dt.slice(5, 16)}</div></div>`;
   document.getElementById("foot").innerHTML =
     `共 ${rows.length} 条历史记录 · 最新采集 ${last.dt} · 每天 07:09 / 12:09 / 18:09 自动更新（北京时间）`;
@@ -226,9 +226,9 @@ loadCSV()
       if (i !== hoverIdx) { hoverIdx = i; render(); }
       const r = rows[i];
       tip.innerHTML = `<div class="t-time">${r.dt}</div>` +
-        (r.avg !== null ? `<div><span style="color:#3b82f6;">●</span> 售出均价 <b>${r.avg.toFixed(2)}</b></div>` : "") +
-        (r.rec !== null ? `<div><span style="color:#eab308;">●</span> 回收最高 <b>${r.rec.toFixed(2)}</b></div>` : "") +
-        (r.min !== null ? `<div><span style="color:#64748b;">●</span> 最低挂单 <b>${r.min.toFixed(2)}</b></div>` : "");
+        (r.avg !== null ? `<div><span style="color:#3b82f6;">●</span> 售出均价 <b>${r.avg.toFixed(3)}</b></div>` : "") +
+        (r.rec !== null ? `<div><span style="color:#eab308;">●</span> 回收最高 <b>${r.rec.toFixed(3)}</b></div>` : "") +
+        (r.min !== null ? `<div><span style="color:#64748b;">●</span> 最低挂单 <b>${r.min.toFixed(3)}</b></div>` : "");
       tip.style.display = "block";
       const tw = tip.offsetWidth, th = tip.offsetHeight;
       let tx = e.clientX - rect.left + 14;
